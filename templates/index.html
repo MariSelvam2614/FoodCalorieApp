@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NutriLens — AI Food & Calorie Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+<div class="noise"></div>
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+
+<!-- ── HEADER ── -->
+<header class="header">
+  <div class="header-inner">
+    <div class="logo">
+      <span class="logo-icon">🥗</span>
+      <span class="logo-text">NutriLens</span>
+      <span class="logo-badge">AI</span>
+    </div>
+    <nav class="header-nav">
+      <button class="nav-btn active" onclick="showTab('scan')">Scan Food</button>
+      <button class="nav-btn" onclick="showTab('history')">Today's Log</button>
+      <button class="nav-btn" onclick="showTab('profile')">Profile</button>
+    </nav>
+    <!-- AI status pill -->
+    <div class="ai-status" id="aiStatusPill">
+      <span class="ai-dot" id="aiDot"></span>
+      <span id="aiStatusText">Checking…</span>
+    </div>
+  </div>
+</header>
+
+<!-- ── API KEY BANNER ── -->
+<div class="api-banner hidden" id="apiBanner">
+  <div class="api-banner-inner">
+    <div class="api-banner-left">
+      <span class="api-banner-icon">🔑</span>
+      <div>
+        <div class="api-banner-title">Set your Anthropic API key for accurate food recognition</div>
+        <div class="api-banner-sub">Without it, the app uses a fallback mode. Get your key at <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a></div>
+      </div>
+    </div>
+    <div class="api-key-form">
+      <input type="password" id="apiKeyInput" placeholder="sk-ant-api03-…" class="api-key-input" />
+      <button class="api-key-btn" onclick="setApiKey()">Save Key</button>
+      <button class="api-banner-close" onclick="document.getElementById('apiBanner').classList.add('hidden')">✕</button>
+    </div>
+  </div>
+</div>
+
+<main class="main">
+
+  <!-- ── TAB: SCAN ── -->
+  <section id="tab-scan" class="tab-section active">
+    <div class="two-col">
+
+      <!-- LEFT -->
+      <div class="panel upload-panel">
+        <div class="panel-header">
+          <h2>Analyze Food</h2>
+          <p class="panel-sub">Upload a photo — Claude AI will identify the exact food and calculate calories</p>
+        </div>
+
+        <div class="drop-zone" id="dropZone">
+          <div class="drop-inner" id="dropInner">
+            <div class="drop-icon">📸</div>
+            <div class="drop-text">Drop your food photo here</div>
+            <div class="drop-sub">or click to browse · JPG, PNG, WEBP</div>
+            <input type="file" id="imageInput" accept="image/*" hidden />
+          </div>
+          <img id="previewImg" class="preview-img hidden" alt="Food preview" />
+        </div>
+
+        <div class="form-row">
+          <label class="form-label">Portion Size</label>
+          <div class="portion-btns">
+            <button class="portion-btn active" data-val="100">100g</button>
+            <button class="portion-btn" data-val="150">150g</button>
+            <button class="portion-btn" data-val="200">200g</button>
+            <button class="portion-btn" data-val="300">300g</button>
+            <input type="number" id="customPortion" class="portion-custom" placeholder="Custom g" min="1" max="2000" />
+          </div>
+        </div>
+
+        <details class="profile-details" open>
+          <summary class="profile-summary">
+            <span>👤 Your Profile</span>
+            <span class="summary-arrow">▾</span>
+          </summary>
+          <div class="profile-grid">
+            <div class="form-group">
+              <label>Weight (kg)</label>
+              <input type="number" id="weight" value="70" min="20" max="300" />
+            </div>
+            <div class="form-group">
+              <label>Height (cm)</label>
+              <input type="number" id="height" value="170" min="100" max="250" />
+            </div>
+            <div class="form-group">
+              <label>Age</label>
+              <input type="number" id="age" value="25" min="5" max="100" />
+            </div>
+            <div class="form-group">
+              <label>Gender</label>
+              <select id="gender">
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+              </select>
+            </div>
+            <div class="form-group full-width">
+              <label>Activity Level</label>
+              <select id="activity">
+                <option value="sedentary">Sedentary (desk job)</option>
+                <option value="light">Light (1–3x/week)</option>
+                <option value="moderate" selected>Moderate (3–5x/week)</option>
+                <option value="active">Active (6–7x/week)</option>
+              </select>
+            </div>
+          </div>
+        </details>
+
+        <button class="analyze-btn" id="analyzeBtn" disabled>
+          <span class="btn-icon">🔍</span>
+          <span class="btn-text">Analyze Food</span>
+        </button>
+      </div>
+
+      <!-- RIGHT: Results -->
+      <div class="panel results-panel" id="resultsPanel">
+        <div class="empty-state" id="emptyState">
+          <div class="empty-icon">🍽️</div>
+          <h3>Ready to Analyze</h3>
+          <p>Upload a food photo — Claude AI will accurately identify it and provide detailed nutrition info</p>
+        </div>
+
+        <div class="loading-state hidden" id="loadingState">
+          <div class="spinner"></div>
+          <p id="loadingText">Claude is identifying your food…</p>
+        </div>
+
+        <div class="result-content hidden" id="resultContent">
+
+          <!-- Food Card -->
+          <div class="result-card food-card">
+            <div class="food-card-inner">
+              <div>
+                <div class="food-name" id="rFoodName">—</div>
+                <div class="food-desc" id="rFoodDesc"></div>
+                <div class="food-meta-row">
+                  <div class="food-conf">
+                    <span class="conf-label">Confidence</span>
+                    <span class="conf-value" id="rConfidence">—</span>
+                  </div>
+                  <span class="cuisine-tag" id="rCuisineTag"></span>
+                </div>
+              </div>
+              <div class="food-emoji" id="rFoodEmoji">🍕</div>
+            </div>
+            <div class="ai-powered-row" id="aiPoweredRow"></div>
+            <div class="top5-list" id="rTop5"></div>
+          </div>
+
+          <!-- Calories PRIMARY -->
+          <div class="result-card calorie-card">
+            <div class="cal-header">
+              <span class="cal-title">Total Calories</span>
+              <span class="cal-badge">PRIMARY</span>
+            </div>
+            <div class="cal-main">
+              <span class="cal-number" id="rCalories">—</span>
+              <span class="cal-unit">kcal</span>
+            </div>
+            <div class="cal-per100">
+              <span id="rPer100">— kcal per 100g</span>
+              <span id="rPortion">Portion: —g</span>
+            </div>
+            <svg class="cal-arc" viewBox="0 0 120 70" xmlns="http://www.w3.org/2000/svg">
+              <path d="M10,65 A50,50 0 0,1 110,65" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="8" stroke-linecap="round"/>
+              <path id="arcPath" d="M10,65 A50,50 0 0,1 110,65" fill="none" stroke="url(#arcGrad)" stroke-width="8" stroke-linecap="round" stroke-dasharray="157" stroke-dashoffset="157"/>
+              <defs>
+                <linearGradient id="arcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" style="stop-color:#f59e0b"/>
+                  <stop offset="100%" style="stop-color:#ef4444"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+
+          <!-- Nutrition macros -->
+          <div class="result-card nutrition-card">
+            <div class="nutrition-title">Nutrition Breakdown <span class="nutri-badge">per portion</span></div>
+            <div class="macro-grid">
+              <div class="macro-item" id="macroProtein">
+                <div class="macro-bar-wrap"><div class="macro-bar protein-bar"></div></div>
+                <div class="macro-val" id="rProtein">—g</div>
+                <div class="macro-name">Protein</div>
+              </div>
+              <div class="macro-item" id="macroCarbs">
+                <div class="macro-bar-wrap"><div class="macro-bar carbs-bar"></div></div>
+                <div class="macro-val" id="rCarbs">—g</div>
+                <div class="macro-name">Carbs</div>
+              </div>
+              <div class="macro-item" id="macroFat">
+                <div class="macro-bar-wrap"><div class="macro-bar fat-bar"></div></div>
+                <div class="macro-val" id="rFat">—g</div>
+                <div class="macro-name">Fat</div>
+              </div>
+            </div>
+            <div class="micro-grid">
+              <div class="micro-item"><span>🌿 Fiber</span><span id="rFiber">—g</span></div>
+              <div class="micro-item"><span>🍬 Sugar</span><span id="rSugar">—g</span></div>
+              <div class="micro-item"><span>🧂 Sodium</span><span id="rSodium">—mg</span></div>
+            </div>
+          </div>
+
+          <!-- Daily Dashboard -->
+          <div class="result-card dashboard-card">
+            <div class="dash-title">Daily Calorie Dashboard</div>
+            <div class="dash-stats">
+              <div class="dash-stat">
+                <div class="dash-val" id="dRequired">—</div>
+                <div class="dash-label">Required</div>
+              </div>
+              <div class="dash-stat">
+                <div class="dash-val consumed" id="dConsumed">—</div>
+                <div class="dash-label">Consumed</div>
+              </div>
+              <div class="dash-stat">
+                <div class="dash-val" id="dRemaining">—</div>
+                <div class="dash-label">Remaining</div>
+              </div>
+            </div>
+            <div class="progress-wrap">
+              <div class="progress-track">
+                <div class="progress-fill" id="progressFill"></div>
+              </div>
+              <div class="progress-labels">
+                <span id="progressPct">0%</span>
+                <span class="status-chip" id="statusChip">On Track</span>
+              </div>
+            </div>
+            <div class="user-summary" id="userSummary"></div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── TAB: HISTORY ── -->
+  <section id="tab-history" class="tab-section">
+    <div class="panel full-panel">
+      <div class="panel-header row-header">
+        <div>
+          <h2>Today's Food Log</h2>
+          <p class="panel-sub">Session-based calorie history</p>
+        </div>
+        <button class="reset-btn" onclick="resetSession()">🗑 Reset Log</button>
+      </div>
+      <div id="historyContent">
+        <div class="empty-state small">
+          <div class="empty-icon">📋</div>
+          <p>No foods logged yet. Scan a meal to begin!</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── TAB: PROFILE ── -->
+  <section id="tab-profile" class="tab-section">
+    <div class="panel full-panel">
+      <div class="panel-header">
+        <h2>Profile & Daily Goal</h2>
+        <p class="panel-sub">Your personalized calorie calculation</p>
+      </div>
+      <div class="profile-info-grid">
+        <div class="info-card"><div class="info-icon">⚖️</div><div class="info-label">Weight</div><div class="info-val" id="pWeight">—</div></div>
+        <div class="info-card"><div class="info-icon">📏</div><div class="info-label">Height</div><div class="info-val" id="pHeight">—</div></div>
+        <div class="info-card"><div class="info-icon">🎂</div><div class="info-label">Age</div><div class="info-val" id="pAge">—</div></div>
+        <div class="info-card"><div class="info-icon">🏃</div><div class="info-label">Activity</div><div class="info-val" id="pActivity">—</div></div>
+        <div class="info-card highlight"><div class="info-icon">🔥</div><div class="info-label">Daily Goal</div><div class="info-val large" id="pDaily">—</div></div>
+        <div class="info-card highlight"><div class="info-icon">📊</div><div class="info-label">BMI</div><div class="info-val large" id="pBMI">—</div></div>
+      </div>
+      <div class="formula-box">
+        <div class="formula-title">Mifflin-St Jeor Formula</div>
+        <code class="formula-code">BMR (Men) = 10W + 6.25H − 5A + 5
+BMR (Women) = 10W + 6.25H − 5A − 161
+TDEE = BMR × Activity Factor</code>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+<script src="/static/js/app.js"></script>
+</body>
+</html>

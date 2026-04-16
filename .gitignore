@@ -1,0 +1,15 @@
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.h5
+*.pt
+*.ckpt
+static/uploads/*
+!static/uploads/.gitkeep
+.env
+*.egg-info/
+dist/
+build/
+.DS_Store
+Thumbs.db
